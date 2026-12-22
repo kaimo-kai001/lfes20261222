@@ -61,6 +61,7 @@ li.divider{padding:6px;color:var(--warn);font-size:13px;font-weight:600;text-ali
 .bw{height:9px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:3px}
 .bw i{display:block;height:100%;background:var(--acc)}.bw.b2 i{background:#94a3b8}
 @media (max-width:560px){li.row{grid-template-columns:18px 54px 1fr 30px 66px}li.row .ctl{grid-column:1/-1;justify-content:flex-start}}
+body.ro input.num,body.ro [data-act=gender],body.ro [data-act=auto],body.ro [data-act=mv],body.ro [data-act=roper],body.ro [data-act=addsess],body.ro [data-act=delsess],body.ro [data-act=reset],body.ro [data-act=copyflair],body.ro [data-act=undo],body.ro [data-chg=rep],body.ro [data-chg=sdate],body.ro [data-chg=slabel],body.ro [data-chg=tov],body.ro li.row{pointer-events:none;opacity:.65}
 </style>
 <div class="wrap" id="app"><p>載入中…</p></div>
 <script>
@@ -103,9 +104,8 @@ function defaults(){
   ui:{cls:'401',tab:'score',item:'run',sess:{},basis:'latest',bench:'沙鹿區',gOk:true,open:{}}};
 }
 let state=defaults();
-let dl=null;
-try{if(self.claude&&self.claude.use)self.claude.use('downloads').then(x=>{dl=x}).catch(()=>{})}catch(e){}
-let dbObj=null,dbDoc=null,saveTimer=null,statusTxt='載入中',undoBuf=null,armed='',armT=null;
+
+let readOnly=false,dbObj=null,dbDoc=null,saveTimer=null,statusTxt='載入中',undoBuf=null,armed='',armT=null;
 function normalize(){
  for(const c of Object.values(state.cls)){
   const ids=c.students.map(s=>s.id);
@@ -127,38 +127,31 @@ function save(now){
  clearTimeout(saveTimer);
  saveTimer=setTimeout(async()=>{
   if(!dbDoc){setStatus('僅存在這台裝置');return}
-  try{await dbDoc.set({json:JSON.stringify(state),t:state.t});setStatus('已儲存到雲端 '+hhmm());}catch(e){setStatus('雲端儲存失敗，稍後重試（資料仍存在這台裝置）');clearTimeout(saveTimer);saveTimer=setTimeout(save,5000)}
+  if(readOnly)return;
+  try{await dbDoc.set({json:JSON.stringify(state),t:state.t});setStatus('已儲存到雲端 '+hhmm());}catch(e){if(markRO(e))return;setStatus('雲端儲存失敗，稍後重試（資料仍存在這台裝置）');clearTimeout(saveTimer);saveTimer=setTimeout(save,5000)}
  },delay);
 }
 const hhmm=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())};
-async function snap(id){
- if(!dbObj||!dbDoc)return;
- const j=JSON.stringify(state);
- try{await dbObj.doc('backups/'+id).set({json:j,t:Date.now()})}catch(e){}
+function markRO(e){
+ const m=String((e&&e.code)||'')+' '+String((e&&e.message)||'');
+ if(!/permission|not_writer|not_granted|denied|forbidden/i.test(m))return false;
+ readOnly=true;document.body.classList.add('ro');setStatus('唯讀：只能查看最新數據');render();return true;
 }
-function applyState(o,msg){
- state=o;state.ui=Object.assign(defaults().ui,o.ui||{});state.lastExport=state.lastExport||Date.now();
- normalize();state.ui.msg=msg;state.ui.msgBad=false;save(true);
-}
-async function cloudList(){
- const u=state.ui;u.msg='';
+function onRemote(sn){
  try{
-  const sn=await dbObj.collection('backups').get();
-  u.cloud=sn.docs.map(d=>({id:d.id,t:(d.data()||{}).t||0})).sort((a,b)=>b.t-a.t).slice(0,20);
-  if(!u.cloud.length)u.msg='雲端還沒有歷史備份。';
- }catch(e){u.cloud=null;u.msg='讀取雲端歷史備份失敗。';u.msgBad=true}
- render();
-}
-async function cloudRestore(id){
- const u=state.ui;
- try{
-  const x=await dbObj.doc('backups/'+id).get();
-  if(!x.exists)throw new Error('none');
-  const o=JSON.parse(x.data().json);
-  snap('pre'+Date.now());
-  applyState(o,'已還原到 '+new Date(x.data().t).toLocaleString('zh-TW')+' 的備份（還原前的資料也已另外備份）。');
- }catch(e){u.msg='還原失敗。';u.msgBad=true}
- render();
+  if(!sn||!sn.exists||(sn.metadata&&sn.metadata.hasPendingWrites))return;
+  const o=JSON.parse(sn.data().json);
+  if(!o||!o.cls||(o.t||0)<=(state.t||0))return;
+  const apply=()=>{
+   const a=document.activeElement;
+   if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){setTimeout(apply,1500);return}
+   if((o.t||0)<=(state.t||0))return;
+   o.ui=state.ui;state=o;normalize();
+   try{localStorage.setItem('jump-v1',JSON.stringify(state))}catch(e){}
+   setStatus('已同步最新數據 '+hhmm());render();
+  };
+  apply();
+ }catch(e){}
 }
 function setStatus(t){statusTxt=t;const e=$('#st');if(e)e.textContent=t}
 async function load(){
@@ -177,11 +170,14 @@ async function load(){
   }
  }catch(e){}
  try{const s=localStorage.getItem('jump-v1');if(s)local=JSON.parse(s)}catch(e){}
- const pick=[cloud,local].filter(Boolean).sort((a,b)=>(b.t||0)-(a.t||0))[0];
+ const pick=cloud||local;
  if(pick)state=pick;
  normalize();
-if(dbDoc){try{const id='d'+today().replace(/-/g,'');const x=await dbObj.doc('backups/'+id).get();if(!x.exists&&!(x.metadata&&x.metadata.fromCache))await snap(id)}catch(e){}}
- statusTxt=dbDoc?'已連線，自動儲存到雲端':'⚠ 未連線雲端，僅存在這台裝置';
+ if(dbDoc&&cloud){
+  try{await dbDoc.set({json:JSON.stringify(state),t:state.t})}catch(e){markRO(e)}
+ }
+ if(dbDoc&&dbDoc.onSnapshot){try{dbDoc.onSnapshot(onRemote)}catch(e){}}
+ statusTxt=readOnly?'唯讀：只能查看最新數據':dbDoc?'已連線，自動儲存到雲端':'⚠ 未連線雲端，僅存在這台裝置';
  render();
 }
 
@@ -234,70 +230,16 @@ function render(){
  const c=C(),u=state.ui;
  let h=`<div class="top"><h1>普及化跳繩選手管理</h1><span class="chip" id="st">${esc(statusTxt)}</span></div>`;
  h+=`<div class="pills">${Object.values(state.cls).map(x=>`<button class="pill ${x.id===u.cls?'on':''}" data-act="cls" data-v="${x.id}">${x.id} 班（${GRADE[x.grade].label}）</button>`).join('')}</div>`;
+ if(readOnly)h+=`<div class="warn">你目前是「唯讀」：可以查看並切換各頁，看到的是老師最新輸入的數據，但無法修改。</div>`;
  if(u.cls==='602'&&!u.gOk)h+=`<div class="warn">602 班的名單檔案把所有人的性別都標成「男」，我先依姓名暫時推測男女。請到「成績登記」表點各人的性別鈕修正，確認後<button class="b sm" data-act="gok">我已確認 602 性別</button></div>`;
  h+=`<div class="tabs">${[['score','① 成績登記'],['lineup','② 參賽名單'],['compare','③ 歷年比較'],['big','④ 團體大跳繩']].map(t=>`<button class="tab ${u.tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
  h+=u.tab==='score'?pScore(c):u.tab==='lineup'?pLineup(c):u.tab==='compare'?pCompare(c):pBig(c);
- h+=backupCard();
  h+=`<p class="note" style="margin-top:24px"><button class="b sm dng" data-act="reset">${armed==='reset'?'確定清空全部資料？再按一次':'重設全部資料'}</button></p>`;
  app.innerHTML=h;
 }
 function basisBar(extra=''){
  const u=state.ui;
  return `<label>成績基準</label><select data-chg="basis">${Object.entries(BASIS).map(([k,v])=>`<option value="${k}" ${u.basis===k?'selected':''}>${v}</option>`).join('')}</select>${extra}`;
-}
-
-/* backup */
-function backupCard(){
- const u=state.ui,dirty=!state.lastExport||state.t>state.lastExport;
- return `<div class="card"><b>資料備份與還原</b>
- <p class="note">資料每次修改都會自動存到雲端與這台裝置的瀏覽器。為了萬無一失，建議每次登記完按「匯出備份」存一份檔案；換電腦、換瀏覽器或資料不見時，用「匯入備份」就能完全還原。</p>
- <div class="bar"><button class="b pri" data-act="expjson">匯出備份（.json）</button><button class="b" data-act="expcsv">匯出成績表（.csv，可用 Excel 開）</button>
- <label class="b" style="cursor:pointer">匯入備份<input type="file" accept=".json,application/json" data-chg="imp" style="display:none"></label></div>
- <div class="note">${state.lastExport?'上次匯出：'+esc(new Date(state.lastExport).toLocaleString('zh-TW')):'尚未匯出過備份'}${dirty?'　<b style="color:var(--warn)">※ 之後有新的變更尚未備份</b>':'　✓ 備份是最新的'}</div>
- ${dbDoc?`<div class="bar"><button class="b sm" data-act="cloudlist">查看雲端歷史備份</button><span class="note">每天第一次開啟會自動備份一份；重設或匯入前也會先備份。</span></div>`:''}
- ${u.cloud&&u.cloud.length?`<ul class="list">${u.cloud.map(x=>`<li class="row" style="grid-template-columns:1fr auto"><span>${esc(new Date(x.t).toLocaleString('zh-TW'))}　<span class="note">${x.id.startsWith('pre')?'操作前自動備份':'每日備份'}</span></span><button class="b sm" data-act="cloudrestore" data-id="${esc(x.id)}">${armed==='cr'+x.id?'確定還原？再按一次':'還原'}</button></li>`).join('')}</ul>`:''}
- ${u.msg?`<div class="${u.msgBad?'bad':'ok'}" style="margin-top:6px">${esc(u.msg)}</div>`:''}
- ${u.fallback?`<p class="note">這個環境無法直接下載檔案。請全選下面的文字複製存起來；還原時把整段貼回即可：</p><textarea id="fb" rows="6" style="width:100%" readonly>${esc(u.fallback)}</textarea><div class="bar"><button class="b sm" data-act="fbclose">關閉</button></div>`:''}</div>`;
-}
-function csvText(){
- const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
- const rows=[['班級','座號','姓名','性別','測驗日期','測驗名稱','跑步跳','開叉跳','體側交互迴旋','一跳二迴旋']];
- for(const c of Object.values(state.cls))for(const s of sorted(c))for(const st of c.students){
-  const o=(c.scores[st.id]||{})[s.id]||{};
-  if(['run','split','side','dbl'].every(k=>o[k]==null))continue;
-  rows.push([c.id,st.no,st.name,st.g,s.date,s.label,o.run??'',o.split??'',o.side??'',o.dbl??'']);
- }
- return '\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n');
-}
-async function doExport(kind){
- const u=state.ui,d=new Date(),p=n=>String(n).padStart(2,'0');
- const stamp=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}`;
- const json=kind==='json',data=json?JSON.stringify(state):csvText(),name=json?`跳繩備份-${stamp}.json`:`跳繩成績-${stamp}.csv`;
- u.msg='';u.msgBad=false;u.fallback='';
- if(!dl){u.fallback=data;u.msg='';render();return}
- try{
-  await dl.save({filename:name,data});
-  if(json){state.lastExport=Date.now();save(true)}
-  u.msg=json?'備份檔已儲存。':'成績表已儲存。';
- }catch(e){
-  if(e&&e.code==='declined')u.msg='已取消儲存。';
-  else{u.fallback=data;u.msg='無法直接下載，請改用下方文字複製。';u.msgBad=true}
- }
- render();
-}
-function doImport(file){
- const u=state.ui;
- const rd=new FileReader();
- rd.onload=()=>{
-  try{
-   const o=JSON.parse(String(rd.result).replace(/^\uFEFF/,''));
-   if(!o||!o.cls||!o.cls['401']&&!Object.keys(o.cls).length)throw new Error('bad');
-   snap('pre'+Date.now());
-   applyState(o,'已匯入備份並還原資料。');
-  }catch(e){u.msg='匯入失敗：這不是有效的備份檔。';u.msgBad=true}
-  render();
- };
- rd.readAsText(file);
 }
 
 /* ① scores */
@@ -439,11 +381,7 @@ function act(a,b){
  else if(a==='tab'){u.tab=d.v}
  else if(a==='item'){u.item=d.v}
  else if(a==='gok'){u.gOk=true}
- else if(a==='expjson'){doExport('json');return}
- else if(a==='expcsv'){doExport('csv');return}
- else if(a==='fbclose'){u.fallback=''}
- else if(a==='cloudlist'){cloudList();return}
- else if(a==='cloudrestore'){return confirmAct('cr'+d.id,()=>cloudRestore(d.id))}
+
  else if(a==='open'){u.open[d.sid]=!u.open[d.sid]}
  else if(a==='gender'){const s=nm(c,d.sid);s.g=s.g==='男'?'女':'男';b.textContent=s.g;b.className='g g-'+s.g;save();return}
  else if(a==='addsess'){
@@ -451,7 +389,7 @@ function act(a,b){
   c.sessions.push({id,date:today(),label:'第'+(c.sessions.length+1)+'次測驗'});u.sess[c.id]=id;
  }
  else if(a==='delsess'){return confirmAct('delsess',()=>{const id=u.sess[c.id];c.sessions=c.sessions.filter(s=>s.id!==id);for(const k in c.scores)delete c.scores[k][id];delete c.team[id];delete u.sess[c.id];save();render()})}
- else if(a==='reset'){return confirmAct('reset',()=>{snap('pre'+Date.now());state=defaults();normalize();save();render()})}
+ else if(a==='reset'){return confirmAct('reset',()=>{state=defaults();normalize();save();render()})}
  else if(a==='mv'){reorder(c,d.key||listKey(b),+d.i,+d.i+ +d.d)}
  else if(a==='roper'){
   const i=c.ropers.indexOf(d.id);
@@ -476,8 +414,7 @@ function act(a,b){
 function listKey(b){const ul=b.closest('ul.list');return ul?ul.dataset.key:''}
 function chg(a,t){
  const u=state.ui,c=C();
- if(a==='imp'){if(t.files&&t.files[0])doImport(t.files[0]);return}
- else if(a==='basis'){u.basis=t.value}
+ if(a==='basis'){u.basis=t.value}
  else if(a==='bench'){u.bench=t.value}
  else if(a==='sess'){u.sess[c.id]=t.value}
  else if(a==='sdate'){const s=c.sessions.find(x=>x.id===u.sess[c.id]);if(t.value)s.date=t.value}

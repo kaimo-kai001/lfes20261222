@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>普及化跳繩選手管理</title>
+<meta name="claude:search" content="跳繩比賽選手管理工具：登記班級選手每次測驗的跑步跳、開叉跳、體側交互迴旋、一跳二迴旋成績並顯示進步退步，排列參賽名單與遞補順序，依競賽規程計分並與歷年前三名平均比較，自動產生團體大跳繩名單。介面為分頁式表格，淺色清爽風格。">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mut:#667085;--line:#e3e7ee;--acc:#0f766e;--acc2:#e6f4f2;--up:#15803d;--dn:#b91c1c;--warn:#b45309;--warnbg:#fef3c7;--boy:#2563eb;--girl:#db2777}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mut:#93a0b2;--line:#2b3542;--acc:#2dd4bf;--acc2:#143a37;--up:#4ade80;--dn:#f87171;--warn:#fbbf24;--warnbg:#3a2f10;--boy:#60a5fa;--girl:#f472b6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1040px;margin:0 auto;padding:14px 12px 60px}
+h1{font-size:19px;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.chip{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:2px 10px;background:var(--card)}
+.pills,.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pill,.tab,button.b{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+.pill.on,.tab.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.tabs{border-bottom:1px solid var(--line);padding-bottom:8px}
+button.b:hover,.pill:hover,.tab:hover{border-color:var(--acc)}
+button.b.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.b.dng{color:var(--dn)}
+button.b.sm{padding:2px 8px;font-size:13px}
+button:disabled{opacity:.35;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.bar label{color:var(--mut);font-size:13px}
+select,input[type=date],input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+.note{font-size:13px;color:var(--mut)}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:13.5px;margin:8px 0}
+.ok{color:var(--up);font-size:13.5px}.bad{color:var(--dn);font-size:13.5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:620px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:top;font-size:14px}
+th{color:var(--mut);font-weight:600;font-size:13px;background:var(--card);position:sticky;top:0}
+td.l,th.l{text-align:left}
+input.num{width:78px;text-align:center}
+.dl{font-size:12px;min-height:17px}
+.up{color:var(--up)}.dn{color:var(--dn)}.fl,.dz{color:var(--mut)}
+.g{display:inline-block;min-width:24px;border-radius:6px;padding:0 6px;font-size:12.5px;border:1px solid currentColor;background:none;cursor:default}
+.g-男{color:var(--boy)}.g-女{color:var(--girl)}
+button.g{cursor:pointer;font:inherit;font-size:12.5px}
+ul.list{list-style:none;margin:0;padding:0}
+li.row{display:grid;grid-template-columns:22px 62px 1fr 34px 82px auto;gap:6px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--line);border-radius:6px}
+li.row.start{background:var(--acc2)}
+li.row[draggable=true]{cursor:grab}
+li.row.over{outline:2px dashed var(--acc)}
+li.divider{padding:6px;color:var(--warn);font-size:13px;font-weight:600;text-align:center}
+.pos{font-size:12.5px;color:var(--mut)}
+.sc{text-align:right;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.k{font-size:12.5px;color:var(--mut)}.v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.bars{display:grid;gap:10px}
+.bw{height:9px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:3px}
+.bw i{display:block;height:100%;background:var(--acc)}.bw.b2 i{background:#94a3b8}
+@media (max-width:560px){li.row{grid-template-columns:18px 54px 1fr 30px 66px}li.row .ctl{grid-column:1/-1;justify-content:flex-start}}
+</style>
+<div class="wrap" id="app"><p>載入中…</p></div>
+<script>
+(function(){
+const ITEMS=[{k:'run',n:'個人跑步跳',t:'1分',w:.09},{k:'split',n:'開叉跳',t:'30秒',w:.2},{k:'side',n:'體側交互迴旋',t:'30秒',w:.37},{k:'dbl',n:'一跳二迴旋',t:'30秒',w:.17}];
+const GRADE={mid:{label:'中年級',bigN:8,bigMin:3,tw:1.11,time:'2分'},high:{label:'高年級',bigN:12,bigMin:4,tw:.69,time:'3分'}};
+const BENCH={
+'沙鹿區':{mid:[[1130,407.5,241.5,448.5,240,615.20],[1068.5,358.5,196,409.5,205.5,538.11],[1072,386.5,230,415,124,467.07]],
+ high:[[1076,474,273,539,351,626.47],[1063,470,266.5,560,253,558.05],[934,381.5,194.5,445,225.5,463.57]]},
+'全市':{mid:[[1119,512.33,302.67,621,321.17,777.22],[1041.67,473.22,274.78,578.67,300.5,721.99],[991.31,435.97,252.64,534.97,244.47,632.20]],
+ high:[[1239,608.67,385.67,693.67,461,811.95],[1144,550,320.78,637.89,427.28,734.91],[1041.81,472.36,264.56,562.92,322.56,604.38]]}};
+const BASIS={latest:'最新一次',best:'歷次最佳',avg:'歷次平均'};
+const N401='蕭博元 許宇城 羅翊誠 李紹墉 吳昀修 白堉宏 王芃叡 歐軒睿 陳庠睿 廖柏彰 蔡宇程 蔡柏洲 楊沛宸 紀禎儀 閻希蕾 謝妘妘 孫佩潁 楊佳榛 劉佳瑀 林喬晞 曾宜溶 楊妍絺 謝昕彧 張芝婷 楊宇宸 陳芷妡 王凱樂'.split(' ');
+const N602='陳秉辰 廖茂安 黃品硯 張宸華 陳昭元 黃群祐 王宸翊 吳丞恩 蔡允豊 李宇祥 蕭暟伸 王胤勛 孫可芯 楊芷媛 黃菀芸 林思語 張涵茹 林孟萱 吳采恩 陳蕾安 蔡昀蓁 吳芳馨 蕭婕馨 劉德曜'.split(' ');
+const KEYS=['run','split','side','dbl','big'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number(n).toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=(n,d=0)=>(Math.abs(n)<1e-9?'±':n>0?'+':'−')+fmt(Math.abs(n),d);
+const app=$('#app');
+
+function mkClass(id,grade,names,gfn){
+ const students=names.map((n,i)=>({id:id+'-'+(i+1),no:i+1,name:n,g:gfn(i+1)}));
+ const ids=students.map(s=>s.id);
+ return {id,grade,students,sessions:[],scores:{},team:{},teamOverride:null,ropers:[],lineup:{run:ids.slice(),split:ids.slice(),side:ids.slice(),dbl:ids.slice(),big:ids.slice()}};
+}
+const SEED_SESS={id:'seed1',date:'2026-12-19',label:'第1次測驗'};
+const SEED={"401":{"run":[76,80,84,67,100,95,23,16,97,80,53,33,33,85,71,68,69,87,60,40,65,43,38,104,92,75,46],"split":[11,11,6,13,25,13,6,1,35,12,14,3,12,38,30,26,18,8,16,14,17,15,8,16,19,24,20],"lineup":{"run":["401-2","401-3","401-5","401-6","401-9","401-10","401-14","401-18","401-24","401-25","401-1","401-26","401-15","401-17","401-16","401-4","401-21","401-19","401-11","401-27","401-22","401-20","401-23","401-12","401-13","401-7","401-8"],"split":["401-5","401-9","401-11","401-14","401-15","401-16","401-17","401-25","401-26","401-27","401-21","401-19","401-24","401-22","401-20","401-4","401-6","401-10","401-13","401-1","401-2","401-18","401-23","401-3","401-7","401-12","401-8"],"side":["401-1","401-2","401-3","401-4","401-5","401-6","401-7","401-14","401-15","401-16","401-8","401-9","401-10","401-11","401-12","401-13","401-17","401-18","401-19","401-20","401-21","401-22","401-23","401-24","401-25","401-26","401-27"],"big":["401-24","401-5","401-9","401-6","401-25","401-18","401-14","401-3","401-2","401-10","401-1","401-26","401-15","401-17","401-16","401-4","401-21","401-19","401-11","401-27","401-22","401-20","401-23","401-12","401-13","401-7","401-8"],"dbl":["401-1","401-2","401-3","401-4","401-5","401-6","401-7","401-14","401-15","401-16","401-8","401-9","401-10","401-11","401-12","401-13","401-17","401-18","401-19","401-20","401-21","401-22","401-23","401-24","401-25","401-26","401-27"]}},"602":{"run":[75,50,60,39,73,29,50,87,41,51,0,21,70,57,32,56,30,23,33,45,50,50,57,49],"lineup":{"run":["602-1","602-2","602-3","602-5","602-8","602-10","602-13","602-14","602-16","602-23","602-7","602-21","602-22","602-24","602-20","602-9","602-4","602-19","602-15","602-17","602-6","602-18","602-12","602-11"],"split":["602-1","602-2","602-3","602-4","602-5","602-6","602-7","602-13","602-14","602-15","602-8","602-9","602-10","602-11","602-12","602-16","602-17","602-18","602-19","602-20","602-21","602-22","602-23","602-24"],"side":["602-1","602-2","602-3","602-4","602-5","602-6","602-7","602-8","602-9","602-10","602-11","602-12","602-13","602-14","602-15","602-16","602-17","602-18","602-19","602-20","602-21","602-22","602-23","602-24"],"big":["602-8","602-1","602-5","602-13","602-3","602-14","602-23","602-16","602-10","602-2","602-7","602-21","602-22","602-24","602-20","602-9","602-4","602-19","602-15","602-17","602-6","602-18","602-12","602-11"],"dbl":["602-1","602-2","602-3","602-4","602-5","602-6","602-7","602-8","602-9","602-10","602-11","602-12","602-13","602-14","602-15","602-16","602-17","602-18","602-19","602-20","602-21","602-22","602-23","602-24"]}}};
+function applySeed(c){
+ const sd=SEED[c.id];if(!sd)return c;
+ c.sessions=[{...SEED_SESS}];
+ c.students.forEach((st,i)=>{const o={};if(sd.run&&sd.run[i]!=null)o.run=sd.run[i];if(sd.split&&sd.split[i]!=null)o.split=sd.split[i];c.scores[st.id]={[SEED_SESS.id]:o}});
+ for(const k in sd.lineup)c.lineup[k]=sd.lineup[k].slice();
+ return c;
+}
+function defaults(){
+ return {v:1,t:0,cls:{
+  '401':applySeed(mkClass('401','mid',N401,n=>n<=13?'男':'女')),
+  '602':applySeed(mkClass('602','high',N602,n=>(n>=13&&n<=23)?'女':'男'))},
+  ui:{cls:'401',tab:'score',item:'run',sess:{},basis:'latest',bench:'沙鹿區',gOk:true,open:{}}};
+}
+let state=defaults();
+let dbDoc=null,saveTimer=null,statusTxt='載入中',undoBuf=null,armed='',armT=null;
+function normalize(){
+ for(const c of Object.values(state.cls)){
+  const ids=c.students.map(s=>s.id);
+  for(const k of KEYS){
+   let l=(c.lineup[k]||[]).filter(x=>ids.includes(x));
+   l=l.filter((x,i)=>l.indexOf(x)===i);
+   ids.forEach(x=>{if(!l.includes(x))l.push(x)});
+   if(k!=='big'){const st=l.slice(0,10).sort((a,b)=>c.students.find(s=>s.id===a).no-c.students.find(s=>s.id===b).no);l=[...st,...l.slice(10)]}
+   c.lineup[k]=l;
+  }
+  c.ropers=(c.ropers||[]).filter(x=>c.lineup.big.slice(0,GRADE[c.grade].bigN).includes(x));
+ }
+ state.ui.open=state.ui.open||{};state.ui.sess=state.ui.sess||{};
+}
+function save(){
+ state.t=Date.now();
+ try{localStorage.setItem('jump-v1',JSON.stringify(state))}catch(e){}
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(async()=>{
+  if(!dbDoc){setStatus('僅存在這台裝置');return}
+  try{await dbDoc.set({json:JSON.stringify(state),t:state.t});setStatus('已儲存')}catch(e){setStatus('雲端儲存失敗，已存在這台裝置')}
+ },500);
+}
+function setStatus(t){statusTxt=t;const e=$('#st');if(e)e.textContent=t}
+async function load(){
+ const to=ms=>new Promise(r=>setTimeout(()=>r(null),ms));
+ let cloud=null,local=null;
+ try{
+  const db=await Promise.race([self.claude?.use?self.claude.use('db'):null,to(8000)]);
+  if(db){
+   const d=db.doc('app/state');
+   const snap=await Promise.race([d.get(),to(8000)]);
+   if(snap){
+    if(snap.exists){cloud=JSON.parse(snap.data().json);dbDoc=d}
+    else if(!(snap.metadata&&snap.metadata.fromCache))dbDoc=d;
+   }
+  }
+ }catch(e){}
+ try{const s=localStorage.getItem('jump-v1');if(s)local=JSON.parse(s)}catch(e){}
+ const pick=[cloud,local].filter(Boolean).sort((a,b)=>(b.t||0)-(a.t||0))[0];
+ if(pick)state=pick;
+ normalize();
+ statusTxt=dbDoc?'已連線，自動儲存':'僅存在這台裝置';
+ render();
+}
+
+/* ---------- data helpers ---------- */
+const C=()=>state.cls[state.ui.cls];
+const sorted=c=>c.sessions.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id<b.id?-1:1);
+const val=(c,sid,sess,k)=>{const r=c.scores[sid]&&c.scores[sid][sess];return r&&r[k]!=null?r[k]:undefined};
+function hist(c,sid,k){return sorted(c).map(s=>({s,v:val(c,sid,s.id,k)})).filter(x=>x.v!==undefined)}
+function agg(arr,basis){
+ if(!arr.length)return undefined;
+ if(basis==='best')return Math.max(...arr);
+ if(basis==='avg')return arr.reduce((a,b)=>a+b,0)/arr.length;
+ return arr[arr.length-1];
+}
+const bv=(c,sid,k)=>agg(hist(c,sid,k).map(x=>x.v),state.ui.basis);
+function teamBasis(c){return agg(sorted(c).map(s=>c.team[s.id]).filter(v=>v!=null),state.ui.basis)}
+function prevVal(c,sid,sess,k){
+ const ss=sorted(c);const i=ss.findIndex(s=>s.id===sess);
+ for(let j=i-1;j>=0;j--){const v=val(c,sid,ss[j].id,k);if(v!==undefined)return v}
+ return undefined;
+}
+function deltaHTML(c,sid,sess,k){
+ const v=val(c,sid,sess,k);if(v===undefined)return '';
+ const p=prevVal(c,sid,sess,k);if(p===undefined)return '<span class="dz">首次</span>';
+ const d=v-p;
+ return d>0?`<span class="up">▲ ${sgn(d)}</span>`:d<0?`<span class="dn">▼ ${sgn(d)}</span>`:'<span class="fl">＝ 0</span>';
+}
+function sumHTML(c,sid,sess){
+ let up=0,dn=0,n=0;
+ for(const it of ITEMS){const v=val(c,sid,sess,it.k);if(v===undefined)continue;const p=prevVal(c,sid,sess,it.k);if(p===undefined)continue;n++;if(v>p)up++;else if(v<p)dn++}
+ if(!n)return '<span class="dz">—</span>';
+ return `<span class="up">進步${up}項</span> <span class="dn">退步${dn}項</span>`;
+}
+function genderCount(c,ids){const m={男:0,女:0};ids.forEach(id=>{const s=c.students.find(x=>x.id===id);if(s)m[s.g]++});return m}
+function autoOrder(c,N,min,scoreFn,seat){
+ const arr=c.students.map(s=>({s,v:scoreFn(s)}));
+ const key=x=>x.v==null?-1:x.v;
+ arr.sort((a,b)=>key(b)-key(a)||a.s.no-b.s.no);
+ const chosen=new Set();
+ for(const g of ['男','女'])arr.filter(x=>x.s.g===g).slice(0,min).forEach(x=>chosen.add(x.s.id));
+ for(const x of arr){if(chosen.size>=N)break;chosen.add(x.s.id)}
+ const st=arr.filter(x=>chosen.has(x.s.id));
+ if(seat)st.sort((a,b)=>a.s.no-b.s.no);
+ return [...st,...arr.filter(x=>!chosen.has(x.s.id))].map(x=>x.s.id);
+}
+const nm=(c,id)=>c.students.find(s=>s.id===id);
+
+/* ---------- render ---------- */
+function render(){
+ const c=C(),u=state.ui;
+ let h=`<div class="top"><h1>普及化跳繩選手管理</h1><span class="chip" id="st">${esc(statusTxt)}</span></div>`;
+ h+=`<div class="pills">${Object.values(state.cls).map(x=>`<button class="pill ${x.id===u.cls?'on':''}" data-act="cls" data-v="${x.id}">${x.id} 班（${GRADE[x.grade].label}）</button>`).join('')}</div>`;
+ if(u.cls==='602'&&!u.gOk)h+=`<div class="warn">602 班的名單檔案把所有人的性別都標成「男」，我先依姓名暫時推測男女。請到「成績登記」表點各人的性別鈕修正，確認後<button class="b sm" data-act="gok">我已確認 602 性別</button></div>`;
+ h+=`<div class="tabs">${[['score','① 成績登記'],['lineup','② 參賽名單'],['compare','③ 歷年比較'],['big','④ 團體大跳繩']].map(t=>`<button class="tab ${u.tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
+ h+=u.tab==='score'?pScore(c):u.tab==='lineup'?pLineup(c):u.tab==='compare'?pCompare(c):pBig(c);
+ h+=`<p class="note" style="margin-top:24px"><button class="b sm dng" data-act="reset">${armed==='reset'?'確定清空全部資料？再按一次':'重設全部資料'}</button></p>`;
+ app.innerHTML=h;
+}
+function basisBar(extra=''){
+ const u=state.ui;
+ return `<label>成績基準</label><select data-chg="basis">${Object.entries(BASIS).map(([k,v])=>`<option value="${k}" ${u.basis===k?'selected':''}>${v}</option>`).join('')}</select>${extra}`;
+}
+
+/* ① scores */
+function pScore(c){
+ const u=state.ui,ss=sorted(c),cur=u.sess[c.id]&&ss.find(s=>s.id===u.sess[c.id])?u.sess[c.id]:(ss.length?ss[ss.length-1].id:null);
+ if(cur)u.sess[c.id]=cur;
+ let h=`<div class="card"><div class="bar"><label>測驗場次</label>`;
+ if(ss.length){
+  const s=ss.find(x=>x.id===cur);
+  h+=`<select data-chg="sess">${ss.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.date)} ${esc(x.label)}</option>`).join('')}</select>
+  <input type="date" value="${esc(s.date)}" data-chg="sdate"><input type="text" value="${esc(s.label)}" placeholder="場次名稱" size="10" data-chg="slabel">
+  <button class="b sm dng" data-act="delsess">${armed==='delsess'?'確定刪除？再按一次':'刪除此場次'}</button>`;
+ }
+ h+=`<button class="b pri" data-act="addsess">＋ 新增測驗</button></div>`;
+ if(!cur){return h+`<p class="note">還沒有測驗場次。按「新增測驗」開始登記，每次測驗會跟上一次比較進步或退步的次數。</p></div>`}
+ h+=`<div class="bar"><label>團體大跳繩本次總次數（${GRADE[c.grade].bigN}人${GRADE[c.grade].time}）</label><input type="number" min="0" class="num" data-inp="team" value="${c.team[cur]??''}"></div></div>`;
+ h+=`<div class="card scroll"><table><thead><tr><th>座號</th><th class="l">姓名</th><th>性別</th>${ITEMS.map(i=>`<th>${i.n}<br><span class="note">${i.t}</span></th>`).join('')}<th>與上次比</th><th></th></tr></thead><tbody>`;
+ for(const s of c.students){
+  h+=`<tr><td>${s.no}</td><td class="l">${esc(s.name)}</td><td><button class="g g-${s.g}" data-act="gender" data-sid="${s.id}" title="點一下切換性別">${s.g}</button></td>`;
+  for(const i of ITEMS)h+=`<td><input class="num" type="number" min="0" inputmode="numeric" data-inp="score" data-sid="${s.id}" data-k="${i.k}" value="${val(c,s.id,cur,i.k)??''}"><div class="dl" id="d-${s.id}-${i.k}">${deltaHTML(c,s.id,cur,i.k)}</div></td>`;
+  h+=`<td id="sm-${s.id}">${sumHTML(c,s.id,cur)}</td><td><button class="b sm" data-act="open" data-sid="${s.id}">${u.open[s.id]?'收合':'歷程'}</button></td></tr>`;
+  if(u.open[s.id])h+=`<tr id="dt-${s.id}"><td colspan="9" class="l">${detailHTML(c,s)}</td></tr>`;
+ }
+ return h+`</tbody></table></div><p class="note">▲ 進步、▼ 退步是和這位選手「上一次有登記的測驗」相比。按 Enter 會跳到下一位同一項目。</p>`;
+}
+function detailHTML(c,s){
+ const ss=sorted(c);
+ let h=`<table style="min-width:0"><thead><tr><th class="l">${esc(s.name)} 歷次成績</th>${ITEMS.map(i=>`<th>${i.n}</th>`).join('')}</tr></thead><tbody>`;
+ for(const x of ss){
+  h+=`<tr><td class="l">${esc(x.date)} ${esc(x.label)}</td>${ITEMS.map(i=>`<td>${val(c,s.id,x.id,i.k)??'—'} <span class="dl">${deltaHTML(c,s.id,x.id,i.k)}</span></td>`).join('')}</tr>`;
+ }
+ return h+'</tbody></table>';
+}
+function updateRow(sid){
+ const c=C(),cur=state.ui.sess[c.id];
+ for(const i of ITEMS){const e=document.getElementById(`d-${sid}-${i.k}`);if(e)e.innerHTML=deltaHTML(c,sid,cur,i.k)}
+ const sm=document.getElementById('sm-'+sid);if(sm)sm.innerHTML=sumHTML(c,sid,cur);
+ const dt=document.getElementById('dt-'+sid);if(dt)dt.firstChild.innerHTML=detailHTML(c,nm(c,sid));
+}
+
+/* generic ordered list */
+function listHTML(c,key,N,min,scoreK,opts={}){
+ const ids=c.lineup[key];
+ let h='<ul class="list" data-key="'+key+'">';
+ ids.forEach((id,i)=>{
+  const s=nm(c,id),v=bv(c,id,scoreK);
+  if(i===N)h+=`<li class="divider">▼ 以下為遞補順序 ▼</li>`;
+  const start=i<N;
+  h+=`<li class="row ${start?'start':''}" draggable="true" data-i="${i}"><span class="note">⋮⋮</span><span class="pos">${start?'先發'+(i+1):'遞補'+(i-N+1)}</span><span>${s.no} 號 ${esc(s.name)}${opts.roper&&c.ropers.includes(id)?' <b style="color:var(--warn)">【搖繩】</b>':''}</span><span class="g g-${s.g}">${s.g}</span><span class="sc">${v==null?'—':fmt(v,v%1?1:0)}</span><span class="ctl">`;
+  if(opts.roper&&start)h+=`<button class="b sm" data-act="roper" data-id="${id}">${c.ropers.includes(id)?'取消搖繩':'設為搖繩'}</button>`;
+  if(opts.rep&&!start)h+=`<select data-chg="rep" data-key="${key}" data-i="${i}"><option value="">替換先發…</option>${ids.slice(0,N).map((x,j)=>`<option value="${j}">換下 ${esc(nm(c,x).name)}</option>`).join('')}</select>`;
+  if(!(opts.seat&&start))h+=`<button class="b sm" data-act="mv" data-i="${i}" data-d="-1" ${(i===0||(opts.seat&&i===N))?'disabled':''}>↑</button><button class="b sm" data-act="mv" data-i="${i}" data-d="1" ${i===ids.length-1?'disabled':''}>↓</button>`;
+  h+=`</span></li>`;
+ });
+ return h+'</ul>';
+}
+function checkHTML(c,key,N,min,scoreK){
+ const st=c.lineup[key].slice(0,N),g=genderCount(c,st);
+ const missing=st.filter(id=>bv(c,id,scoreK)==null).length;
+ const okG=g['男']>=min&&g['女']>=min;
+ let h=`<div class="${okG?'ok':'bad'}">先發 ${N} 人：男 ${g['男']}・女 ${g['女']}（單一性別至少 ${min} 人）${okG?' ✓ 符合':' ✗ 不符規定'}</div>`;
+ if(missing)h+=`<div class="note">先發中有 ${missing} 人還沒有成績。</div>`;
+ return h;
+}
+
+/* ② lineup */
+function pLineup(c){
+ const u=state.ui,it=ITEMS.find(x=>x.k===u.item);
+ let h=`<div class="card"><div class="pills">${ITEMS.map(x=>`<button class="pill ${x.k===u.item?'on':''}" data-act="item" data-v="${x.k}">${x.n}</button>`).join('')}</div>
+ <p class="note">每項 10 人上場（${it.t}），單一性別至少 3 人。三項花式選手可重複上場。按「依成績自動排列」會先依成績選出 10 位先發，先發名單改依座號由小到大顯示，遞補選手則依成績高到低排序。手動調整：遞補列用下拉選單換下某位先發（先發會自動回到座號順序），遞補之間可按 ↑↓ 或拖曳調整順位。</p>
+ <div class="bar">${basisBar()}<button class="b pri" data-act="auto" data-key="${it.k}">依成績自動排列</button>
+ ${it.k!=='run'?`<button class="b" data-act="copyflair" data-key="${it.k}">把這份順序複製到其他兩項花式</button>`:''}
+ <button class="b" data-act="undo" ${undoBuf&&undoBuf.cid===c.id?'':'disabled'}>復原上一次自動/複製</button></div>
+ ${checkHTML(c,it.k,10,3,it.k)}</div><div class="card">${listHTML(c,it.k,10,3,it.k,{seat:1,rep:1})}</div>`;
+ return h;
+}
+
+/* ③ compare */
+function compute(c){
+ const g=GRADE[c.grade],rows=[];let total=0;
+ for(const it of ITEMS){
+  const ids=c.lineup[it.k].slice(0,10);let sum=0,miss=0;
+  ids.forEach(id=>{const v=bv(c,id,it.k);if(v==null)miss++;else sum+=v});
+  rows.push({name:it.n,sub:`10人・${it.t}`,sum,w:it.w,miss,per:10});total+=sum*it.w;
+ }
+ const auto=teamBasis(c),tv=c.teamOverride!=null?c.teamOverride:auto;
+ rows.push({name:'團體限時計次',sub:`${g.bigN}人・${g.time}`,sum:tv||0,w:g.tw,miss:tv==null?1:0,per:0});
+ total+=(tv||0)*g.tw;
+ return {rows,total,auto};
+}
+function pCompare(c){
+ const u=state.ui,{rows,total,auto}=compute(c),B=BENCH[u.bench][c.grade];
+ const avg=i=>(B[0][i]+B[1][i]+B[2][i])/3;
+ const diffT=total-avg(5);
+ let h=`<div class="card"><div class="bar">${basisBar(`<label>比較對象</label><select data-chg="bench">${Object.keys(BENCH).map(k=>`<option ${u.bench===k?'selected':''}>${k}</option>`).join('')}</select>`)}
+ <label>團體大跳繩次數</label><input type="number" min="0" class="num" data-chg="tov" placeholder="${auto!=null?fmt(auto,auto%1?1:0):'自行輸入'}" value="${c.teamOverride??''}"></div>
+ <p class="note">名單取「② 參賽名單」各項前 10 名先發的成績加總；團體次數預設取登記的團體成績（可在右上格改填預估值）。歷年數據為${u.bench}${GRADE[c.grade].label}前三名各隊平均。</p></div>`;
+ const lv=total>=B[0][5]?'已達第 1 名水準':total>=B[1][5]?'介於第 1、2 名之間':total>=B[2][5]?'介於第 2、3 名之間':'尚未達第 3 名水準';
+ h+=`<div class="cards"><div class="card"><div class="k">本班預估總積分</div><div class="v">${fmt(total,2)}</div></div>
+ <div class="card"><div class="k">與前三名平均（${fmt(avg(5),2)}）差</div><div class="v ${diffT>=0?'up':'dn'}">${sgn(diffT,2)}</div></div>
+ <div class="card"><div class="k">與第 3 名（${fmt(B[2][5],2)}）差</div><div class="v ${total-B[2][5]>=0?'up':'dn'}">${sgn(total-B[2][5],2)}</div></div>
+ <div class="card"><div class="k">對照${u.bench}歷年</div><div class="v" style="font-size:17px">${lv}</div></div></div>`;
+ const miss=rows.reduce((a,r)=>a+r.miss,0);
+ if(miss)h+=`<div class="warn">有 ${miss} 個欄位缺成績（個人項目先發選手未登記，或團體次數未填），暫以 0 計算，預估偏低。規程規定任一項無成績不予排名。</div>`;
+ h+=`<div class="card scroll"><table><thead><tr><th class="l">項目</th><th>本班預估</th><th>前三平均</th><th>差（次）</th><th>差（積分）</th><th>第1名</th><th>第2名</th><th>第3名</th><th>要追平均</th></tr></thead><tbody>`;
+ rows.forEach((r,i)=>{
+  const a=avg(i),d=r.sum-a,need=d<0?(r.per?`每人 +${fmt(-d/r.per,1)} 次`:`+${fmt(-d,0)} 次`):'<span class="up">已達</span>';
+  h+=`<tr><td class="l">${r.name}<div class="note">${r.sub}・×${r.w}</div></td><td><b>${fmt(r.sum,r.sum%1?1:0)}</b></td><td>${fmt(a,1)}</td><td class="${d>=0?'up':'dn'}">${sgn(d,1)}</td><td class="${d>=0?'up':'dn'}">${sgn(d*r.w,1)}</td>${[0,1,2].map(j=>`<td>${fmt(B[j][i],1)}</td>`).join('')}<td>${need}</td></tr>`;
+ });
+ h+=`<tr><td class="l"><b>總積分</b></td><td><b>${fmt(total,2)}</b></td><td>${fmt(avg(5),2)}</td><td></td><td class="${diffT>=0?'up':'dn'}">${sgn(diffT,2)}</td>${[0,1,2].map(j=>`<td>${fmt(B[j][5],2)}</td>`).join('')}<td></td></tr></tbody></table></div>`;
+ h+=`<div class="card bars">${rows.map((r,i)=>{const a=avg(i),p=Math.min(r.sum/a,1.5)/1.5*100,q=100/1.5;return `<div><div class="note">${r.name}：本班 ${fmt(r.sum,0)} ／ 前三平均 ${fmt(a,0)}（${fmt(r.sum/a*100,0)}%）</div><div class="bw"><i style="width:${p}%"></i></div><div class="bw b2"><i style="width:${q}%"></i></div></div>`}).join('')}<div class="note">上條：本班，下條：前三平均（比例上限 150%）。</div></div>`;
+ return h;
+}
+
+/* ④ big rope */
+function pBig(c){
+ const g=GRADE[c.grade],N=g.bigN;
+ return `<div class="card"><p class="note">${g.label}團體跳繩限時計次：${N} 人（含 2 位搖繩者）、${g.time}，單一性別至少 ${g.bigMin} 人。系統依「跑步跳」成績由高到低選出先發並保留性別下限，其餘依序為遞補。可拖曳、按 ↑↓，或在遞補列用下拉選單直接替換某位先發。</p>
+ <div class="bar">${basisBar()}<button class="b pri" data-act="auto" data-key="big">依跑步跳自動產生名單</button><button class="b" data-act="undo" ${undoBuf&&undoBuf.cid===c.id?'':'disabled'}>復原上一次自動排列</button></div>
+ ${checkHTML(c,'big',N,g.bigMin,'run')}
+ <div class="${c.ropers.length===2?'ok':'note'}">搖繩者：${c.ropers.length} / 2 人${c.ropers.length===2?' ✓':'（請在先發名單中指定 2 位）'}</div></div>
+ <div class="card">${listHTML(c,'big',N,g.bigMin,'run',{roper:1,rep:1})}</div><p class="note">列上數字為「跑步跳」${BASIS[state.ui.basis]}。</p>`;
+}
+
+/* ---------- actions ---------- */
+function confirmAct(name,fn,){
+ if(armed===name){armed='';clearTimeout(armT);fn();return}
+ armed=name;render();clearTimeout(armT);armT=setTimeout(()=>{armed='';render()},4000);
+}
+function today(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function reorder(c,key,from,to){
+ const l=c.lineup[key];if(to<0||to>=l.length||from===to)return;
+ const [x]=l.splice(from,1);l.splice(to,0,x);
+ if(key==='big')normalize();
+}
+function act(a,b){
+ const u=state.ui,c=C(),d=b.dataset;
+ if(a==='cls'){u.cls=d.v}
+ else if(a==='tab'){u.tab=d.v}
+ else if(a==='item'){u.item=d.v}
+ else if(a==='gok'){u.gOk=true}
+ else if(a==='open'){u.open[d.sid]=!u.open[d.sid]}
+ else if(a==='gender'){const s=nm(c,d.sid);s.g=s.g==='男'?'女':'男';b.textContent=s.g;b.className='g g-'+s.g;save();return}
+ else if(a==='addsess'){
+  const id='s'+Date.now().toString(36);
+  c.sessions.push({id,date:today(),label:'第'+(c.sessions.length+1)+'次測驗'});u.sess[c.id]=id;
+ }
+ else if(a==='delsess'){return confirmAct('delsess',()=>{const id=u.sess[c.id];c.sessions=c.sessions.filter(s=>s.id!==id);for(const k in c.scores)delete c.scores[k][id];delete c.team[id];delete u.sess[c.id];save();render()})}
+ else if(a==='reset'){return confirmAct('reset',()=>{state=defaults();normalize();save();render()})}
+ else if(a==='mv'){reorder(c,d.key||listKey(b),+d.i,+d.i+ +d.d)}
+ else if(a==='roper'){
+  const i=c.ropers.indexOf(d.id);
+  if(i>=0)c.ropers.splice(i,1);else if(c.ropers.length<2)c.ropers.push(d.id);
+ }
+ else if(a==='auto'){
+  const key=d.key,isBig=key==='big';
+  undoBuf={cid:c.id,lists:{[key]:c.lineup[key].slice()}};
+  const N=isBig?GRADE[c.grade].bigN:10,min=isBig?GRADE[c.grade].bigMin:3,sk=isBig?'run':key;
+  c.lineup[key]=autoOrder(c,N,min,s=>bv(c,s.id,sk),!isBig);
+  if(isBig){c.ropers=[]}
+ }
+ else if(a==='copyflair'){
+  undoBuf={cid:c.id,lists:{split:c.lineup.split.slice(),side:c.lineup.side.slice(),dbl:c.lineup.dbl.slice()}};
+  ['split','side','dbl'].forEach(k=>c.lineup[k]=c.lineup[d.key].slice());
+ }
+ else if(a==='undo'){
+  if(undoBuf&&undoBuf.cid===c.id){Object.assign(c.lineup,undoBuf.lists);undoBuf=null;normalize()}
+ }
+ normalize();save();render();
+}
+function listKey(b){const ul=b.closest('ul.list');return ul?ul.dataset.key:''}
+function chg(a,t){
+ const u=state.ui,c=C();
+ if(a==='basis'){u.basis=t.value}
+ else if(a==='bench'){u.bench=t.value}
+ else if(a==='sess'){u.sess[c.id]=t.value}
+ else if(a==='sdate'){const s=c.sessions.find(x=>x.id===u.sess[c.id]);if(t.value)s.date=t.value}
+ else if(a==='slabel'){c.sessions.find(x=>x.id===u.sess[c.id]).label=t.value}
+ else if(a==='tov'){c.teamOverride=t.value===''?null:Math.max(0,+t.value)}
+ else if(a==='rep'){
+  if(t.value==='')return;
+  const l=c.lineup[t.dataset.key||'big'],i=+t.dataset.i,j=+t.value,out=l[j],inn=l[i];
+  l[j]=inn;l[i]=out;
+  if((t.dataset.key||'big')==='big'){const r=c.ropers.indexOf(out);if(r>=0)c.ropers[r]=inn}
+ }
+ normalize();save();render();
+}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b)});
+app.addEventListener('change',e=>{const t=e.target;if(t.dataset.chg)chg(t.dataset.chg,t)});
+app.addEventListener('input',e=>{
+ const t=e.target,c=C(),cur=state.ui.sess[c.id];
+ if(t.dataset.inp==='score'){
+  const sid=t.dataset.sid,k=t.dataset.k;
+  c.scores[sid]=c.scores[sid]||{};c.scores[sid][cur]=c.scores[sid][cur]||{};
+  if(t.value===''||isNaN(+t.value))delete c.scores[sid][cur][k];else c.scores[sid][cur][k]=Math.max(0,Math.round(+t.value));
+  updateRow(sid);save();
+ }else if(t.dataset.inp==='team'){
+  if(t.value==='')delete c.team[cur];else c.team[cur]=Math.max(0,Math.round(+t.value));
+  save();
+ }
+});
+app.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||!e.target.classList.contains('num')||!e.target.dataset.k)return;
+ const tr=e.target.closest('tr').nextElementSibling;
+ const n=tr&&tr.querySelector(`input[data-k="${e.target.dataset.k}"]`);
+ if(n){n.focus();n.select()}
+});
+let dragI=null,dragKey=null;
+app.addEventListener('dragstart',e=>{const li=e.target.closest&&e.target.closest('li.row');if(!li)return;dragI=+li.dataset.i;dragKey=li.parentNode.dataset.key;try{e.dataTransfer.setData('text/plain',String(dragI));e.dataTransfer.effectAllowed='move'}catch(_){}});
+app.addEventListener('dragover',e=>{const li=e.target.closest&&e.target.closest('li.row');if(li&&dragI!=null){e.preventDefault();li.classList.add('over')}});
+app.addEventListener('dragleave',e=>{const li=e.target.closest&&e.target.closest('li.row');if(li)li.classList.remove('over')});
+app.addEventListener('drop',e=>{
+ const li=e.target.closest&&e.target.closest('li.row');if(!li||dragI==null)return;
+ e.preventDefault();reorder(C(),dragKey,dragI,+li.dataset.i);dragI=null;normalize();save();render();
+});
+app.addEventListener('dragend',()=>{dragI=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+
+normalize();render();load();
+})();
+</script>
+</body>
+</html>

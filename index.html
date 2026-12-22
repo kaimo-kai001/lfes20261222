@@ -126,8 +126,18 @@ const INITIAL_STATE={"v":1,"t":1797909904642,"cls":{"401":{"id":"401","grade":"m
 let dirty=false,lastSyncT=-1,syncBusy=false,syncAgain=false,syncRetry=null;
 const syncOn=()=>!!SYNC_URL;
 const clone=o=>JSON.parse(JSON.stringify(o));
-async function apiGet(){const r=await fetch(SYNC_URL+(SYNC_URL.includes('?')?'&':'?')+'action=get&_='+Date.now());return r.json()}
-async function apiPut(json,t){const r=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'put',json,t})});return r.json()}
+async function parseResp(r,where){
+ const t=await r.text();
+ try{return JSON.parse(t)}catch(e){throw new Error(where+'：伺服器回應不是資料（HTTP '+r.status+'，多半是部署權限沒設成「所有人」）')}
+}
+async function apiGet(){
+ let r;try{r=await fetch(SYNC_URL+(SYNC_URL.includes('?')?'&':'?')+'action=get&_='+Date.now())}catch(e){throw new Error('讀取：連不上（'+(e.message||e)+'）')}
+ return parseResp(r,'讀取');
+}
+async function apiPut(json,t){
+ let r;try{r=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'put',json,t})})}catch(e){throw new Error('寫入：連不上（'+(e.message||e)+'）')}
+ return parseResp(r,'寫入');
+}
 function strip(o){const c=clone(o);delete c.ui;return c}
 function mergeState(a,b){
  const w=(a.t||0)>=(b.t||0)?a:b,l=w===a?b:a,out=clone(w);
@@ -170,11 +180,11 @@ async function syncNow(){
   state.t=Date.now();
   try{localStorage.setItem('jump-v1',JSON.stringify(state))}catch(e){}
   const p=await apiPut(JSON.stringify(strip(state)),state.t);
-  if(!p||!p.ok)throw new Error('put');
+  if(!p||!p.ok)throw new Error('寫入：伺服器拒絕（'+JSON.stringify(p).slice(0,80)+'）');
   lastSyncT=state.t;dirty=false;setStatus('已同步 '+hhmm());
   if(merged)applyRemoteNow(render);
  }catch(e){
-  setStatus('同步失敗，稍後自動重試（資料暫存在這台裝置）');
+  setStatus('同步失敗：'+String((e&&e.message)||e).slice(0,110)+'（稍後自動重試，資料暫存在這台裝置）');
   clearTimeout(syncRetry);syncRetry=setTimeout(syncNow,6000);
  }
  syncBusy=false;
